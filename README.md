@@ -18,37 +18,49 @@ rateit-signal/
 ## Prerequisites
 
 - [Node.js](https://nodejs.org/) v18 or higher
-- npm v7 or higher (ships with Node 16+)
+- [pnpm](https://pnpm.io/) v9 or higher — this is a pnpm workspace (`workspace:*` dependencies), so **npm install will not work**. Enable it with `corepack enable`, or `npm install -g pnpm`.
 
 ## Install
 
-From the repository root, install all workspace dependencies in one command:
+From the repository root:
 
 ```bash
-npm install
-```
-
-## Type-check
-
-Compile all packages in dependency order — this also validates all TypeScript types:
-
-```bash
-npm run build
+pnpm install
 ```
 
 ## Build
 
-Compile all packages to `dist/` (same as type-check — the TypeScript project references handle ordering automatically):
+Generates the Prisma client, then compiles all packages in dependency order (this also type-checks everything):
 
 ```bash
-npm run build
+pnpm build
 ```
+
+TypeScript is pinned in the root `devDependencies`, so the build uses the repo's version, not whatever is installed globally.
 
 To remove all compiled output:
 
 ```bash
-npm run clean
+pnpm clean
 ```
+
+## Test
+
+```bash
+pnpm test
+```
+
+## Run the API locally
+
+```bash
+cd apps/api
+cp .env.example .env
+pnpm exec prisma migrate deploy
+pnpm db:seed
+pnpm dev
+```
+
+See [HOSTING.md](HOSTING.md) for production configuration.
 
 ## Packages
 

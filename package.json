@@ -6,11 +6,17 @@
     "packages/*"
   ],
   "scripts": {
-    "build": "tsc --build",
-    "clean": "tsc --build --clean"
+    "generate": "pnpm --filter @rateit/api exec prisma generate",
+    "build": "pnpm run generate && tsc --build",
+    "clean": "tsc --build --clean",
+    "test": "pnpm --filter @rateit/verdict-engine test"
   },
   "engines": {
     "node": ">=18",
-    "npm": ">=7"
-  }
+    "pnpm": ">=9"
+  },
+  "devDependencies": {
+    "typescript": "^5.9.3"
+  },
+  "packageManager": "pnpm@10.28.0"
 }

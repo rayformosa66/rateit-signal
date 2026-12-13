@@ -16,11 +16,10 @@
  *   PUT  /api/reports/:id                   — update report status (admin)
  */
 
+import './env';
 import http from 'http';
-import path from 'path';
 import bcrypt from 'bcryptjs';
-import { PrismaLibSql } from '@prisma/adapter-libsql';
-import { PrismaClient } from './generated/prisma/client';
+import { createPrismaClient } from './db';
 import { computeVerdict } from '@rateit/verdict-engine';
 import { signToken, getAuthUser } from './auth';
 import type { MerchantLookupResponse, PillarRating } from '@rateit/shared-types';
@@ -30,9 +29,7 @@ import { METHODOLOGY_VERSION } from '@rateit/shared-types';
 // Database client
 // ---------------------------------------------------------------------------
 
-const dbPath = path.resolve(__dirname, '../dev.db');
-const adapter = new PrismaLibSql({ url: `file:${dbPath}` });
-const prisma = new PrismaClient({ adapter });
+const prisma = createPrismaClient();
 
 // ---------------------------------------------------------------------------
 // Helpers

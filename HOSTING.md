@@ -20,7 +20,8 @@ Use a reverse proxy (nginx, Caddy) or a platform that provisions TLS automatical
 
 | Variable | Required | Description |
 |---|---|---|
-| `DATABASE_URL` | Yes | Libsql connection string. Use `file:./dev.db` locally; use a hosted libsql/Turso URL in production. |
+| `DATABASE_URL` | **Yes (prod)** | Libsql connection string, read by the API, the seed script and the Prisma CLI. Use `file:./dev.db` locally (relative paths resolve from `apps/api`); use a hosted libsql/Turso URL in production. The server **throws at startup** if this is missing in production. |
+| `DATABASE_AUTH_TOKEN` | If hosted | Auth token for a hosted libsql/Turso database. Not needed for a local file. |
 | `JWT_SECRET` | **Yes (prod)** | Random secret used to sign admin JWTs. Generate with: `node -e "console.log(require('crypto').randomBytes(48).toString('hex'))"`. The server **throws at startup** if this is missing in production. |
 | `ALLOWED_ORIGINS` | **Yes (prod)** | Comma-separated list of allowed CORS origins, e.g. `https://admin.yourdomain.com`. Defaults to `*` (dev only). |
 | `NODE_ENV` | Yes (prod) | Set to `production` to enable all production guards. |

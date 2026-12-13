@@ -1,11 +1,8 @@
-import path from 'path';
+import '../src/env';
 import bcrypt from 'bcryptjs';
-import { PrismaLibSql } from '@prisma/adapter-libsql';
-import { PrismaClient } from '../src/generated/prisma/client';
+import { createPrismaClient } from '../src/db';
 
-const dbPath = path.resolve(__dirname, '../dev.db');
-const adapter = new PrismaLibSql({ url: `file:${dbPath}` });
-const prisma = new PrismaClient({ adapter });
+const prisma = createPrismaClient();
 
 async function main(): Promise<void> {
   // In production SEED_ADMIN_PASSWORD must be provided — no default is acceptable.

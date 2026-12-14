@@ -1,0 +1,13 @@
+.git
+**/node_modules
+**/dist
+**/.env*
+**/*.db
+**/*.sqlite
+**/*.sqlite3
+**/*.tsbuildinfo
+**/src/generated
+.corepack
+.pnpm-store
+*.pdf
+*.xlsx

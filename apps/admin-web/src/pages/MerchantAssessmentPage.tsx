@@ -1,3 +1,4 @@
+import { apiFetch } from '../lib/api';
 /**
  * MerchantAssessmentPage — create and edit merchant trust assessments.
  *
@@ -294,7 +295,7 @@ interface MerchantApiResponse {
 
 async function fetchMerchant(id: string): Promise<MerchantApiResponse | null> {
   try {
-    const res = await fetch(`/api/merchants/${id}`, { headers: authHeaders() });
+    const res = await apiFetch(`/api/merchants/${id}`, { headers: authHeaders() });
     if (!res.ok) return null;
     return (await res.json()) as MerchantApiResponse;
   } catch {
@@ -309,7 +310,7 @@ async function saveMerchant(
   try {
     const url = id ? `/api/merchants/${id}` : '/api/merchants';
     const method = id ? 'PUT' : 'POST';
-    const res = await fetch(url, {
+    const res = await apiFetch(url, {
       method,
       headers: { 'Content-Type': 'application/json', ...authHeaders() },
       body: JSON.stringify(payload),

@@ -33,28 +33,19 @@ Use a reverse proxy (nginx, Caddy) or a platform that provisions TLS automatical
 |---|---|---|
 | `VITE_API_BASE` | Yes | Full URL of the RateIt API, e.g. `https://api.yourdomain.com`. Set at **build time** — baked into the extension bundle. |
 
-### Database seed (production only)
+### Production bootstrap and launch checklist
 
-| Variable | Required | Description |
-|---|---|---|
-| `SEED_ADMIN_PASSWORD` | **Yes (prod)** | Password for the initial admin account. Must be set before running `prisma db seed` in production. The seed script **exits with an error** if this is missing when `NODE_ENV=production`. |
-
----
-
-## First-Run Checklist
-
-1. Set all required environment variables.
-2. Run migrations: `pnpm exec prisma migrate deploy`
-3. Seed the database: `SEED_ADMIN_PASSWORD=<strong-password> NODE_ENV=production pnpm exec prisma db seed`
-4. Start the API: `node dist/server.js` (or your process manager of choice).
-5. Build and deploy admin-web: `pnpm build` → serve `dist/` as a static site.
-6. Build the extension: `VITE_API_BASE=https://api.yourdomain.com pnpm build` → load `dist/` as an unpacked extension, or submit to Chrome Web Store.
-
----
+1. Use Node 24 and the workspace-pinned pnpm version. Build and test from the repo root. Keep host credentials out of Git, logs and client builds.
+2. Prepare an isolated test database first. Apply the checked-in SQLite migration SQL in order using Turso's supported migration workflow. Prove it on disposable Turso before applying to production. Do not run Prisma's local SQLite migration workflow directly against hosted Turso.
+3. **Never run the demo seed against hosted databases.** It is for local development only. Verify a fresh target has zero merchant verdicts. Once schema is in place, use the compiled `apps/api/dist/bootstrap-admin.js` with the intended database and privately injected `BOOTSTRAP_ADMIN_EMAIL` and `BOOTSTRAP_ADMIN_PASSWORD`. It creates a single account without replacing existing ones or writing merchant data. Remove the bootstrap password from the execution environment after use.
+4. API: use the root Dockerfile and the Fly configuration as a template. Select the exact app, region and organisation; confirm pricing and single-machine settings before deploying. When approved, request one warm shared 512 MB Machine and check the actual Machine count, TLS, and a database-backed smoke test. Do not treat a budget alert as a hard cap.
+5. Admin dashboard: build the root workspace, then `pnpm --filter @rateit/admin-web build` with `VITE_API_BASE` set to the exact HTTPS API origin. Publish `apps/admin-web/dist` on Pages. Set API `ALLOWED_ORIGINS` to the exact approved Pages origin, not a wildcard.
+6. Extension: build `pnpm --filter @rateit/extension build` with the same `VITE_API_BASE`; confirm the built manifest grants exactly that API origin. Load it unpacked for end-to-end testing. Do not publish to the store until approved.
+7. Prove admin login, shopper lookup, unknown domain, report submission and admin report readback. Use only intentionally fictional .example records on a disposable test database. Verify backup/restore to a separate target and rehearse app rollback before approving public access.
 
 ## Security Notes
 
 - **Rotate `JWT_SECRET`** immediately if you suspect it has been exposed. All existing sessions will be invalidated.
-- **Change the seed admin password** after first login.
+- **Do not persist bootstrap credentials** in deployment configuration or the repository.
 - The login endpoint is rate-limited to 10 attempts per IP per 15 minutes.
 - `reviewedBy` on every assessment stores the `AdminUser.id` of the authenticated reviewer — not a placeholder.

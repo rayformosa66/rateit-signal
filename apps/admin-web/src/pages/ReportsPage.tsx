@@ -1,3 +1,4 @@
+import { apiFetch } from '../lib/api';
 import { useState, useEffect } from 'react';
 import { authHeaders } from '../lib/auth';
 
@@ -58,7 +59,7 @@ function ReportsPage() {
     setError(null);
     try {
       const url = filter ? `/api/reports?status=${filter}` : '/api/reports';
-      const res = await fetch(url, { headers: authHeaders() });
+      const res = await apiFetch(url, { headers: authHeaders() });
       if (!res.ok) throw new Error(`API error ${res.status}`);
       setReports((await res.json()) as Report[]);
     } catch {
@@ -73,7 +74,7 @@ function ReportsPage() {
   async function updateStatus(id: string, status: ReportStatus) {
     setUpdating(id);
     try {
-      const res = await fetch(`/api/reports/${id}`, {
+      const res = await apiFetch(`/api/reports/${id}`, {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json', ...authHeaders() },
         body: JSON.stringify({ status }),

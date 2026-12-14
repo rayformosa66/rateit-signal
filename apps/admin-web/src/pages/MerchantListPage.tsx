@@ -1,3 +1,4 @@
+import { apiFetch } from '../lib/api';
 import { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import type { Merchant } from '@rateit/shared-types';
@@ -54,7 +55,7 @@ function MerchantListPage() {
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    fetch('/api/merchants', { headers: authHeaders() })
+    apiFetch('/api/merchants', { headers: authHeaders() })
       .then((res) => {
         if (!res.ok) throw new Error(`API error ${res.status}`);
         return res.json() as Promise<MerchantRow[]>;

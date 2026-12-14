@@ -1,10 +1,11 @@
+import { apiFetch } from '../lib/api';
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { setToken } from '../lib/auth';
 
 function LoginPage() {
   const navigate = useNavigate();
-  const [email, setEmail] = useState('reviewer@rateit.internal');
+  const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
@@ -15,7 +16,7 @@ function LoginPage() {
     setLoading(true);
 
     try {
-      const res = await fetch('/api/auth/login', {
+      const res = await apiFetch('/api/auth/login', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ email, password }),
@@ -34,7 +35,7 @@ function LoginPage() {
       setToken(data.token);
       navigate('/merchants');
     } catch {
-      setError('Could not reach the API. Ensure it is running on port 3001.');
+      setError('Could not reach the API. Please try again.');
     } finally {
       setLoading(false);
     }

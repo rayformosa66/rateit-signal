@@ -1,17 +1,15 @@
 import '../src/env';
 import bcrypt from 'bcryptjs';
-import { createPrismaClient } from '../src/db';
+import { createPrismaClient, resolveDatabaseUrl } from '../src/db';
+
+if (process.env.NODE_ENV === 'production' || !resolveDatabaseUrl().startsWith('file:')) {
+  throw new Error('Demo data may only be seeded into a local development database.');
+}
 
 const prisma = createPrismaClient();
 
 async function main(): Promise<void> {
-  // In production SEED_ADMIN_PASSWORD must be provided — no default is acceptable.
-  const rawPassword = process.env.SEED_ADMIN_PASSWORD;
-  if (!rawPassword && process.env.NODE_ENV === 'production') {
-    console.error('❌ SEED_ADMIN_PASSWORD must be set when seeding a production database.');
-    process.exit(1);
-  }
-  const adminPassword = rawPassword ?? 'rateit-admin';
+  const adminPassword = process.env.SEED_ADMIN_PASSWORD ?? 'rateit-admin';
   const passwordHash = await bcrypt.hash(adminPassword, 10);
   const reviewer = await prisma.adminUser.upsert({
     where: { email: 'reviewer@rateit.internal' },
@@ -26,11 +24,11 @@ async function main(): Promise<void> {
 
   // ── 1. Trusted merchant ─────────────────────────────────────────────────────
   const trusted = await prisma.merchant.upsert({
-    where: { domain: 'shoptrusted.com.au' },
+    where: { domain: 'shoptrusted.example' },
     update: {},
     create: {
       name: 'ShopTrusted',
-      domain: 'shoptrusted.com.au',
+      domain: 'shoptrusted.example',
       category: 'General Retail',
       currentVerdict: 'Trusted',
       lastReviewedAt: new Date('2025-11-01'),
@@ -71,11 +69,11 @@ async function main(): Promise<void> {
 
   // ── 2. Caution merchant ──────────────────────────────────────────────────────
   const caution = await prisma.merchant.upsert({
-    where: { domain: 'mixedmart.com.au' },
+    where: { domain: 'mixedmart.example' },
     update: {},
     create: {
       name: 'MixedMart',
-      domain: 'mixedmart.com.au',
+      domain: 'mixedmart.example',
       category: 'Electronics',
       currentVerdict: 'Caution',
       lastReviewedAt: new Date('2025-10-15'),
@@ -112,11 +110,11 @@ async function main(): Promise<void> {
 
   // ── 3. High Risk merchant ────────────────────────────────────────────────────
   const highRisk = await prisma.merchant.upsert({
-    where: { domain: 'riskybuy.com.au' },
+    where: { domain: 'riskybuy.example' },
     update: {},
     create: {
       name: 'RiskyBuy',
-      domain: 'riskybuy.com.au',
+      domain: 'riskybuy.example',
       category: 'Fashion',
       currentVerdict: 'High Risk',
       lastReviewedAt: new Date('2025-09-20'),
@@ -158,11 +156,11 @@ async function main(): Promise<void> {
 
   // ── 4. Insufficient Data merchant ───────────────────────────────────────────
   const insufficient = await prisma.merchant.upsert({
-    where: { domain: 'newshop.com.au' },
+    where: { domain: 'newshop.example' },
     update: {},
     create: {
       name: 'NewShop',
-      domain: 'newshop.com.au',
+      domain: 'newshop.example',
       category: 'Home & Garden',
       currentVerdict: 'Insufficient Data',
       lastReviewedAt: null,

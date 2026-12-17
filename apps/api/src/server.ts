@@ -22,6 +22,7 @@ import bcrypt from 'bcryptjs';
 import { createPrismaClient } from './db';
 import { computeVerdict } from '@rateit/verdict-engine';
 import { signToken, getAuthUser } from './auth';
+import { BodyTooLargeError, clientKey, createRateLimiter, readBody } from './request-guards';
 import type { MerchantLookupResponse, PillarRating } from '@rateit/shared-types';
 import { METHODOLOGY_VERSION } from '@rateit/shared-types';
 
@@ -43,39 +44,18 @@ const ALLOWED_ORIGINS: string[] = process.env.ALLOWED_ORIGINS
   : ['*'];
 
 // ---------------------------------------------------------------------------
-// Login rate limiter — 10 attempts per IP per 15-minute window
+// Limits — per visitor, per 15-minute window
 // ---------------------------------------------------------------------------
-const RATE_LIMIT_MAX = 10;
 const RATE_LIMIT_WINDOW_MS = 15 * 60 * 1000;
+const checkLoginRate = createRateLimiter(10, RATE_LIMIT_WINDOW_MS);
+const checkReportRate = createRateLimiter(5, RATE_LIMIT_WINDOW_MS);
 
-interface RateEntry { count: number; resetAt: number }
-const loginAttempts = new Map<string, RateEntry>();
+const PUBLIC_BODY_MAX_BYTES = 16 * 1024;
+const ADMIN_BODY_MAX_BYTES = 256 * 1024;
 
-function checkRateLimit(ip: string): { allowed: boolean; retryAfterSecs: number } {
-  const now = Date.now();
-  const entry = loginAttempts.get(ip);
-
-  if (!entry || now >= entry.resetAt) {
-    loginAttempts.set(ip, { count: 1, resetAt: now + RATE_LIMIT_WINDOW_MS });
-    return { allowed: true, retryAfterSecs: 0 };
-  }
-
-  if (entry.count >= RATE_LIMIT_MAX) {
-    return { allowed: false, retryAfterSecs: Math.ceil((entry.resetAt - now) / 1000) };
-  }
-
-  entry.count += 1;
-  return { allowed: true, retryAfterSecs: 0 };
-}
-
-function readBody(req: http.IncomingMessage): Promise<string> {
-  return new Promise((resolve, reject) => {
-    let data = '';
-    req.on('data', (chunk: Buffer) => { data += chunk.toString(); });
-    req.on('end', () => resolve(data));
-    req.on('error', reject);
-  });
-}
+const REPORT_TYPES = ['non_delivery', 'misleading_listing', 'no_refund', 'fake_reviews', 'other'];
+const REPORT_DOMAIN_MAX = 253;
+const REPORT_DESCRIPTION_MAX = 2000;
 
 /** Compute the CORS origin to reflect based on ALLOWED_ORIGINS config. */
 function getCorsOrigin(req: http.IncomingMessage): string {
@@ -109,15 +89,14 @@ function unauthorized(res: http.ServerResponse): void {
 
 /** POST /api/auth/login */
 async function login(req: http.IncomingMessage, res: http.ServerResponse): Promise<void> {
-  const ip = req.socket.remoteAddress ?? 'unknown';
-  const rateCheck = checkRateLimit(ip);
+  const rateCheck = checkLoginRate(clientKey(req));
   if (!rateCheck.allowed) {
     res.setHeader('Retry-After', String(rateCheck.retryAfterSecs));
     json(res, 429, { error: 'Too many login attempts. Try again later.' });
     return;
   }
 
-  const raw = await readBody(req);
+  const raw = await readBody(req, PUBLIC_BODY_MAX_BYTES);
   let body: { email?: string; password?: string };
   try {
     body = JSON.parse(raw) as { email?: string; password?: string };
@@ -244,7 +223,7 @@ async function getMerchant(res: http.ServerResponse, id: string): Promise<void> 
 
 /** POST /api/merchants */
 async function createMerchant(req: http.IncomingMessage, res: http.ServerResponse, reviewerId: string, reviewerRole: string): Promise<void> {
-  const raw = await readBody(req);
+  const raw = await readBody(req, ADMIN_BODY_MAX_BYTES);
   let body: Record<string, unknown>;
   try {
     body = JSON.parse(raw) as Record<string, unknown>;
@@ -331,7 +310,7 @@ async function updateMerchant(
   const existing = await prisma.merchant.findUnique({ where: { id } });
   if (!existing) { json(res, 404, { error: 'Merchant not found' }); return; }
 
-  const raw = await readBody(req);
+  const raw = await readBody(req, ADMIN_BODY_MAX_BYTES);
   let body: Record<string, unknown>;
   try {
     body = JSON.parse(raw) as Record<string, unknown>;
@@ -416,7 +395,14 @@ async function updateMerchant(
 
 /** POST /api/reports — public */
 async function createReport(req: http.IncomingMessage, res: http.ServerResponse): Promise<void> {
-  const raw = await readBody(req);
+  const rateCheck = checkReportRate(clientKey(req));
+  if (!rateCheck.allowed) {
+    res.setHeader('Retry-After', String(rateCheck.retryAfterSecs));
+    json(res, 429, { error: 'Too many reports. Try again later.' });
+    return;
+  }
+
+  const raw = await readBody(req, PUBLIC_BODY_MAX_BYTES);
   let body: Record<string, unknown>;
   try {
     body = JSON.parse(raw) as Record<string, unknown>;
@@ -424,14 +410,20 @@ async function createReport(req: http.IncomingMessage, res: http.ServerResponse)
     json(res, 400, { error: 'Invalid JSON' }); return;
   }
 
-  const { domain, reportType, description } = body as {
-    domain: string;
-    reportType: string;
-    description: string;
-  };
+  const { domain, reportType, description } = body ?? {};
 
-  if (!domain || !reportType || !description) {
+  if (
+    typeof domain !== 'string' || typeof reportType !== 'string' || typeof description !== 'string' ||
+    !domain || !reportType || !description.trim()
+  ) {
     json(res, 422, { error: 'domain, reportType, and description are required' }); return;
+  }
+  if (!REPORT_TYPES.includes(reportType)) {
+    json(res, 422, { error: 'Unknown reportType' }); return;
+  }
+  if (domain.length > REPORT_DOMAIN_MAX || description.length > REPORT_DESCRIPTION_MAX) {
+    json(res, 422, { error: `description must be at most ${REPORT_DESCRIPTION_MAX} characters and domain at most ${REPORT_DOMAIN_MAX}` });
+    return;
   }
 
   const merchant = await prisma.merchant.findFirst({ where: { domain } });
@@ -488,7 +480,7 @@ async function updateReport(
   const existing = await prisma.userReport.findUnique({ where: { id } });
   if (!existing) { json(res, 404, { error: 'Report not found' }); return; }
 
-  const raw = await readBody(req);
+  const raw = await readBody(req, ADMIN_BODY_MAX_BYTES);
   let body: { status?: string };
   try {
     body = JSON.parse(raw) as { status?: string };
@@ -683,6 +675,10 @@ const server = http.createServer(async (req, res) => {
 
     json(res, 404, { error: 'Not found' });
   } catch (err) {
+    if (err instanceof BodyTooLargeError) {
+      res.setHeader('Connection', 'close');
+      json(res, 413, { error: 'Request body too large' }); return;
+    }
     console.error('API error:', err);
     json(res, 500, { error: 'Internal server error' });
   }

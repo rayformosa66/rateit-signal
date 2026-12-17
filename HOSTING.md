@@ -25,6 +25,7 @@ Use a reverse proxy (nginx, Caddy) or a platform that provisions TLS automatical
 | `JWT_SECRET` | **Yes (prod)** | Random secret used to sign admin JWTs. Generate with: `node -e "console.log(require('crypto').randomBytes(48).toString('hex'))"`. The server **throws at startup** if this is missing in production. |
 | `ALLOWED_ORIGINS` | **Yes (prod)** | Comma-separated list of allowed CORS origins, e.g. `https://admin.yourdomain.com`. Defaults to `*` (dev only). |
 | `NODE_ENV` | Yes (prod) | Set to `production` to enable all production guards. |
+| `CLIENT_IP_HEADER` | Behind a proxy | Header the host sets with the visitor's real IP, used for rate limiting. `fly.toml` sets `fly-client-ip`. Leave unset if no proxy sets it: visitors could forge it. |
 | `PORT` | No | API listen port. Defaults to `3001`. |
 
 ### `apps/extension` — copy `.env.example` to `.env` before building
@@ -47,5 +48,6 @@ Use a reverse proxy (nginx, Caddy) or a platform that provisions TLS automatical
 
 - **Rotate `JWT_SECRET`** immediately if you suspect it has been exposed. All existing sessions will be invalidated.
 - **Do not persist bootstrap credentials** in deployment configuration or the repository.
-- The login endpoint is rate-limited to 10 attempts per IP per 15 minutes.
+- Login is rate-limited to 10 attempts, and shopper reports to 5, per visitor IP per 15 minutes. Counts are held in memory, so they apply per machine and reset on restart.
+- Request bodies are capped at 16 KB on public endpoints and 256 KB on admin endpoints.
 - `reviewedBy` on every assessment stores the `AdminUser.id` of the authenticated reviewer — not a placeholder.

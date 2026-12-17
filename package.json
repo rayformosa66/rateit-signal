@@ -9,7 +9,7 @@
     "generate": "pnpm --filter @rateit/api exec prisma generate",
     "build": "pnpm run generate && tsc --build",
     "clean": "tsc --build --clean",
-    "test": "pnpm --filter @rateit/verdict-engine test"
+    "test": "pnpm --filter @rateit/verdict-engine test && pnpm --filter @rateit/api test"
   },
   "engines": {
     "node": ">=18",

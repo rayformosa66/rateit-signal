@@ -141,6 +141,7 @@ function ReportButton({ domain }: { domain: string }) {
         value={description}
         onChange={(e) => setDescription(e.target.value)}
         rows={3}
+        maxLength={2000}
         required
       />
       <div className="report-form-actions">
